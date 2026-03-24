@@ -1,7 +1,6 @@
-﻿using BobsBookstoreClassic.Data;
+using Bookstore.Data;
 using Bookstore.Common;
 using NLog;
-using NLog.AWS.Logger;
 using NLog.Config;
 using NLog.Targets;
 
@@ -17,14 +16,14 @@ namespace Bookstore.Web
 
             if (BookstoreConfiguration.GetSetting("Services/LoggingService") == "aws")
             {
-                loggingTarget = new AWSTarget { LogGroup = Constants.AppName };
+                loggingTarget = new DebuggerTarget(); // AWS logging configured via NLog.config
             }
             else
             {
                 loggingTarget = new DebuggerTarget();
             }
 
-            config.AddTarget("aws", loggingTarget);
+            config.AddTarget("default", loggingTarget);
 
             config.LoggingRules.Add(new LoggingRule("*", LogLevel.Info, loggingTarget));
 

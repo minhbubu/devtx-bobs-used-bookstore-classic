@@ -1,6 +1,6 @@
 ﻿using Amazon.SimpleSystemsManagement;
 using Amazon.SimpleSystemsManagement.Model;
-using BobsBookstoreClassic.Data;
+using Bookstore.Data;
 using Bookstore.Common;
 
 namespace Bookstore.Web
