@@ -1,12 +1,9 @@
-﻿using System.IO;
+using System.IO;
 using System.Reflection;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.Extensions.Configuration;
 using Amazon.Rekognition;
 using Amazon.S3;
 using Autofac;
-using Autofac.Integration.Mvc;
-using BobsBookstoreClassic.Data;
 using Bookstore.Data;
 using Bookstore.Data.FileServices;
 using Bookstore.Data.ImageResizeService;
@@ -20,19 +17,14 @@ using Bookstore.Domain.Customers;
 using Bookstore.Domain.Offers;
 using Bookstore.Domain.Orders;
 using Bookstore.Domain.ReferenceData;
-using Bookstore.Web.Helpers;
-using Owin;
+using Microsoft.EntityFrameworkCore;
 
 namespace Bookstore.Web
 {
     public static class DependencyInjectionSetup
     {
-        public static void ConfigureDependencyInjection(IAppBuilder app)
+        public static void ConfigureContainer(ContainerBuilder builder, IConfiguration configuration)
         {
-            var builder = new ContainerBuilder();
-
-            builder.RegisterControllers(typeof(MvcApplication).Assembly);
-
             builder.RegisterType<BookService>().As<IBookService>();
             builder.RegisterType<OrderService>().As<IOrderService>();
             builder.RegisterType<ReferenceDataService>().As<IReferenceDataService>();
@@ -43,7 +35,12 @@ namespace Bookstore.Web
             builder.RegisterType<ImageResizeService>().As<IImageResizeService>();
 
             var connectionString = BookstoreConfiguration.GetConnectionString("BookstoreDatabaseConnection");
-            builder.RegisterType<ApplicationDbContext>().WithParameter("connectionString", connectionString).InstancePerRequest();
+            builder.Register(c =>
+            {
+                var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
+                optionsBuilder.UseSqlServer(connectionString);
+                return new ApplicationDbContext(optionsBuilder.Options);
+            }).AsSelf().InstancePerLifetimeScope();
 
             builder.RegisterType<CustomerRepository>().As<ICustomerRepository>();
             builder.RegisterType<AddressRepository>().As<IAddressRepository>();
@@ -62,10 +59,7 @@ namespace Bookstore.Web
             }
             else
             {
-                var webRootPath = HttpRuntime.AppDomainAppVirtualPath != null ?
-                    Path.Combine(HttpRuntime.AppDomainAppPath, "Content") :
-                    Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-
+                var webRootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
                 builder.RegisterInstance(new LocalFileService(webRootPath)).As<IFileService>();
             }
 
@@ -78,17 +72,6 @@ namespace Bookstore.Web
             {
                 builder.RegisterType<LocalImageValidationService>().As<IImageValidationService>();
             }
-
-            if (BookstoreConfiguration.GetSetting("Services/Authentication") != "aws")
-            {
-                builder.RegisterType<LocalAuthenticationMiddleware>();
-            }
-
-            var container = builder.Build();
-
-            DependencyResolver.SetResolver(new AutofacDependencyResolver(container));
-
-            app.UseAutofacMiddleware(container);
         }
     }
 }
